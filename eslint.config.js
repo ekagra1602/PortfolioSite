@@ -35,4 +35,8 @@ export default [
       ],
     },
   },
+  {
+    files: ['server.js', 'server/**/*.js', 'vite.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ]

@@ -10,6 +10,14 @@ Tailwind CSS (for styling)
 
 Render (For Deployment)
 
+🔐 Chatbot setup
+
+The chatbot calls Groq from the server, not the browser. `server.js` serves the built site and a rate-limited `/api/chat` endpoint that reads `GROQ_API_KEY` from the server environment.
+
+- Local: copy `.env.example` to `.env`, set `GROQ_API_KEY`, run `npm run dev`.
+- Render: deploy as a Web Service (not a Static Site). Build command `npm ci && npm run build`, start command `npm start`. Set `GROQ_API_KEY` under Environment.
+- Never use a `VITE_` prefix for secrets. Vite puts every `VITE_` variable into the public JavaScript, even if `.env` is gitignored.
+
 📌 Features
 
 Responsive design for all devices 📱💻
