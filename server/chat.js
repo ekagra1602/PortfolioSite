@@ -77,6 +77,30 @@ export const checkRateLimit = (ip, now = Date.now()) => {
   return { ok: true };
 };
 
+// Sites allowed to call this API from the browser. Override with a
+// comma-separated ALLOWED_ORIGINS env var if the domain changes.
+const allowedOrigins = () => (process.env.ALLOWED_ORIGINS || 'https://ekagragupta.com,https://www.ekagragupta.com')
+  .split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+
+// Adds CORS headers when the request comes from an allowed site.
+// Returns true if it fully answered a preflight (OPTIONS) request.
+const cors = (req, res, methods) => {
+  const origin = req.headers.origin;
+  res.setHeader('Vary', 'Origin');
+  if (origin && allowedOrigins().includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', methods);
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return true;
+  }
+  return false;
+};
+
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
   res.end(JSON.stringify(body));
@@ -108,6 +132,7 @@ const cleanHistory = (history) => (Array.isArray(history) ? history : [])
 
 // Node http-style handler: (req, res). Used by server.js and the Vite dev server.
 export const handleChat = async (req, res, apiKey = process.env.GROQ_API_KEY) => {
+  if (cors(req, res, 'POST, OPTIONS')) return;
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' }, { Allow: 'POST' });
 
   const limit = checkRateLimit(clientIp(req));
@@ -160,4 +185,10 @@ export const handleChat = async (req, res, apiKey = process.env.GROQ_API_KEY) =>
     console.error('Groq request failed', e.message);
     return send(res, 502, { error: 'Upstream error' });
   }
+};
+
+// Cheap wake-up ping. Does not call Groq and is not rate limited.
+export const handleHealth = (req, res) => {
+  if (cors(req, res, 'GET, OPTIONS')) return;
+  return send(res, 200, { ok: true });
 };
