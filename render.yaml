@@ -1,10 +1,24 @@
+# Two services: the website as a Static Site (never sleeps) and the chat API
+# as a Web Service. Set the values marked sync: false in the Render dashboard.
 services:
   - type: web
-    name: portfolio
+    name: portfolio-chat-api
     runtime: node
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       - key: GROQ_API_KEY
+        sync: false
+  - type: web
+    name: portfolio
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_CHAT_API_URL
         sync: false

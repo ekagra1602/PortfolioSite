@@ -1,6 +1,15 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
+// The chat API runs on a separate Render Web Service so the site itself can stay a
+// Static Site that never sleeps. VITE_CHAT_API_URL is that service's public URL
+// (not a secret). Empty means same origin, which is what `npm run dev` uses.
+const CHAT_API = (import.meta.env.VITE_CHAT_API_URL || '').replace(/\/+$/, '');
+
+// Render's free plan sleeps the service when idle. Ping it as soon as the page
+// loads so it is usually awake by the time someone asks a question.
+fetch(`${CHAT_API}/api/health`).catch(() => {});
+
 // Asks the server-side /api/chat endpoint. The Groq key never reaches the browser.
 const generateResponse = async (query, recentMessages = []) => {
   const queryLower = query.toLowerCase();
@@ -12,10 +21,12 @@ const generateResponse = async (query, recentMessages = []) => {
       content: msg.content,
     }));
 
-    const response = await fetch('/api/chat', {
+    const response = await fetch(`${CHAT_API}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, history }),
+      // A cold start can take close to a minute
+      signal: AbortSignal.timeout(75000),
     });
 
     if (response.ok) {
@@ -86,6 +97,7 @@ const ChatPopup = ({ isOpen, onClose, initialMessage = '' }) => {
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isSlow, setIsSlow] = useState(false);
   const [size, setSize] = useState({ width: 450, height: 600 });
   const [isResizing, setIsResizing] = useState(false);
   const threadRef = useRef(null);
@@ -208,6 +220,8 @@ const ChatPopup = ({ isOpen, onClose, initialMessage = '' }) => {
     setMessages(prev => [...prev, userMessage]);
     setInputMessage('');
     setIsLoading(true);
+    setIsSlow(false);
+    const slowTimer = setTimeout(() => setIsSlow(true), 4000);
 
     // Refocus input immediately after clearing
     setTimeout(() => {
@@ -237,6 +251,8 @@ const ChatPopup = ({ isOpen, onClose, initialMessage = '' }) => {
       };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
+      clearTimeout(slowTimer);
+      setIsSlow(false);
       setIsLoading(false);
       // Refocus input after loading is complete
       setTimeout(() => {
@@ -354,7 +370,7 @@ const ChatPopup = ({ isOpen, onClose, initialMessage = '' }) => {
                 )}
                 {isLoading && (
                   <p className="chat-mono mt-3 text-[13px] text-[#a1a1aa]">
-                    thinking<span className="chat-cursor" />
+                    {isSlow ? 'waking up the assistant, this can take up to a minute' : 'thinking'}<span className="chat-cursor" />
                   </p>
                 )}
               </div>
