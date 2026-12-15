@@ -1,0 +1,26 @@
+# Keeps the chatbot's Render free Web Service awake during the day so visitors
+# don't wait for a cold start. Render sleeps a free service after 15 minutes
+# with no traffic, so this pings every 10 minutes (GitHub sometimes starts
+# scheduled runs a few minutes late, and 10 leaves room for that).
+#
+# Hours: 6:00am to midnight Arizona time (MST, UTC-7, no daylight saving),
+# which is 13:00 to 06:59 UTC. Outside those hours the service is allowed to
+# sleep, which saves Render free instance hours (about 560 of the 750 a month).
+#
+# /api/health does not call Groq, so this uses no Groq quota.
+name: Keep chat API awake
+
+on:
+  schedule:
+    - cron: '*/10 13-23,0-6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /api/health
+        run: curl -fsS --max-time 90 --retry 2 --retry-delay 5 https://portfolio-lr0a.onrender.com/api/health
